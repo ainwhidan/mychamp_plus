@@ -6,6 +6,8 @@ import '../core/app_colors.dart';
 import '../services/auth_service.dart';
 import '../widgets/brand.dart';
 import 'home_placeholder.dart';
+import '../services/last_account_store.dart';
+import '../widgets/continue_as_tile.dart';
 
 /// Login student: Google siswa sahaja. Admin guna AdminLoginScreen.
 class LoginScreen extends StatefulWidget {
@@ -24,6 +26,25 @@ class _LoginScreenState extends State<LoginScreen> {
   static const double _cardHeight = 290;
 
   bool _loading = false;
+  bool _continuing = false;
+  SavedAccount? _saved;
+
+  /// Kad login jadi lebih tinggi bila ada akaun "Continue as".
+  double get _cardHeightNow =>
+      _cardHeight + (_saved != null ? ContinueAsTile.extraHeight : 0);
+
+  @override
+  void initState() {
+    super.initState();
+    LastAccountStore.load().then((account) {
+      if (mounted) setState(() => _saved = account);
+    });
+  }
+
+  Future<void> _removeSaved() async {
+    await LastAccountStore.clear();
+    if (mounted) setState(() => _saved = null);
+  }
 
   void _toast(String message) {
     ScaffoldMessenger.of(context)
@@ -31,11 +52,17 @@ class _LoginScreenState extends State<LoginScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _google() async {
+  Future<void> _google({String? hint}) async {
     if (_loading) return;
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _continuing = hint != null;
+    });
     try {
-      final role = await AuthService.instance.signInWithGoogle(UserRole.student);
+      final role = await AuthService.instance.signInWithGoogle(
+        UserRole.student,
+        loginHint: hint,
+      );
       if (role != null && mounted) {
         Navigator.pushAndRemoveUntil(
           context,
@@ -48,7 +75,12 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (_) {
       if (mounted) _toast('Something went wrong. Please try again.');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _continuing = false;
+        });
+      }
     }
   }
 
@@ -64,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: SingleChildScrollView(
             child: SizedBox(
               width: width,
-              height: (_cardTop + _cardHeight) * s,
+              height: (_cardTop + _cardHeightNow) * s,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -113,7 +145,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     top: _cardTop * s,
                     left: 32 * s,
                     right: 32 * s,
-                    height: _cardHeight * s,
+                    height: _cardHeightNow * s,
                     child: _card(s),
                   ),
                 ],
@@ -149,11 +181,19 @@ class _LoginScreenState extends State<LoginScreen> {
             style: GoogleFonts.inter(fontSize: 12 * s),
           ),
           SizedBox(height: 36 * s),
+          if (_saved != null)
+            ContinueAsTile(
+              account: _saved!,
+              scale: s,
+              loading: _continuing,
+              onContinue: () => _google(hint: _saved!.email),
+              onRemove: _removeSaved,
+            ),
           SizedBox(
             width: 245 * s,
             height: 54 * s,
             child: OutlinedButton(
-              onPressed: _loading ? null : _google,
+              onPressed: _loading ? null : () => _google(),
               style: OutlinedButton.styleFrom(
                 backgroundColor: const Color(0xFFE8E8E8),
                 side: const BorderSide(color: Color(0xFF9E9E9E)),
@@ -162,7 +202,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   borderRadius: BorderRadius.circular(6 * s),
                 ),
               ),
-              child: _loading
+              child: _loading && !_continuing
                   ? SizedBox(
                 width: 22 * s,
                 height: 22 * s,

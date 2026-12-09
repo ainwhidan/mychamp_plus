@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
+
+import 'last_account_store.dart';
 
 enum UserRole { student, admin }
 
@@ -62,13 +63,17 @@ class AuthService {
   }
 
   /// Return null kalau user cancel popup Google.
-  Future<UserRole?> signInWithGoogle(UserRole role) async {
+  ///
+  /// [loginHint]: email akaun yang disimpan untuk "Continue as". Google terus
+  /// pilih akaun tu, jadi student tak perlu pilih akaun sekali lagi.
+  Future<UserRole?> signInWithGoogle(UserRole role, {String? loginHint}) async {
     try {
       final provider = GoogleAuthProvider()
         ..addScope('email')
         ..addScope('profile')
         ..setCustomParameters({
-          'prompt': 'select_account',
+          if (loginHint != null) 'login_hint': loginHint
+          else 'prompt': 'select_account',
           if (role == UserRole.student) 'hd': 'siswa.upsi.edu.my',
         });
       final cred = await _auth.signInWithProvider(provider);
@@ -78,19 +83,27 @@ class AuthService {
       final profileName = (profile['name'] as String?)?.trim();
       final profilePhoto = profile['picture'] as String?;
 
-      // Log sementara untuk semak data dari Google. Boleh buang lepas nama keluar.
-      debugPrint(
-        '[MyChamp] displayName=${cred.user?.displayName} '
-            'providerNames=${cred.user?.providerData.map((p) => p.displayName).toList()} '
-            'profileName=$profileName',
-      );
-
-      return await _verifyRole(
+      final verified = await _verifyRole(
         cred.user!,
         role,
         profileName: profileName,
         profilePhoto: profilePhoto,
       );
+
+      // Simpan untuk butang "Continue as" pada log masuk seterusnya
+      final user = cred.user!;
+      if (verified == UserRole.student && user.email != null) {
+        await LastAccountStore.save(
+          SavedAccount(
+            name: (profileName != null && profileName.isNotEmpty)
+                ? profileName
+                : (_googleName(user) ?? user.email!),
+            email: user.email!.toLowerCase(),
+            photoUrl: profilePhoto ?? user.photoURL,
+          ),
+        );
+      }
+      return verified;
     } on FirebaseAuthException catch (e) {
       if (e.code == 'canceled' ||
           e.code == 'web-context-canceled' ||

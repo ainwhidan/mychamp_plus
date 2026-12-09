@@ -132,8 +132,8 @@ class ReportService {
       ..sort((a, b) => a.createdAt!.compareTo(b.createdAt!));
 
     final eventPoints =
-    attended.fold<int>(0, (sum, r) => sum + (r.pointsAwarded ?? 0));
-    final adjPoints = adjustments.fold<int>(0, (sum, a) => sum + a.delta);
+    attended.fold<int>(0, (acc, r) => acc + (r.pointsAwarded ?? 0));
+    final adjPoints = adjustments.fold<int>(0, (acc, a) => acc + a.delta);
     final total = eventPoints + adjPoints;
     // Baca terus supaya nilai tepat walaupun app student tak dengar config
     var target = ConfigService.instance.current.mychampTarget;
