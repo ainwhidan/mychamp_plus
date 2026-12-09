@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CLIENT_ID</key>
+	<string>273548142854-p39qv8f4ph4v61ff7o73n8mm31jfpnfn.apps.googleusercontent.com</string>
+	<key>REVERSED_CLIENT_ID</key>
+	<string>com.googleusercontent.apps.273548142854-p39qv8f4ph4v61ff7o73n8mm31jfpnfn</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>273548142854-uqgk9bao9m43ufi9l68pmggmu4msav1j.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyDTGDTP_NdmIwyqLaEkAt3O7F-gXv2u7Qc</string>
+	<key>GCM_SENDER_ID</key>
+	<string>273548142854</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.upsi.mychamp.mychampPlus</string>
+	<key>PROJECT_ID</key>
+	<string>mychamp-plus</string>
+	<key>STORAGE_BUCKET</key>
+	<string>mychamp-plus.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:273548142854:ios:ff5000d5aeb50f44c85687</string>
+</dict>
+</plist>

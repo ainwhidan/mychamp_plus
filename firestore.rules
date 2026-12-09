@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isPublished() {
+      return resource.data.status == 'published';
+    }
+
+    function isPublic() {
+      return resource.data.get('visibility', 'public') == 'public';
+    }
+
+    function regPath(eventId) {
+      return /databases/$(database)/documents/registrations/$(eventId + '_' + request.auth.uid);
+    }
+
+    // Student cuma boleh tambah registeredCount sebanyak 1, tak lebih dari limit,
+    // dan hanya bersama registration baru dalam transaction yang sama.
+    function studentRegisters(eventId) {
+      return isSignedIn() && isPublished()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['registeredCount'])
+        && request.resource.data.registeredCount == resource.data.registeredCount + 1
+        && request.resource.data.registeredCount <= resource.data.capacity
+        && !exists(regPath(eventId))
+        && existsAfter(regPath(eventId));
+    }
+
+    // Event free terus registered. Event berbayar mesti pending sampai admin sahkan.
+    function validStatus(eventId, status) {
+      let paid = get(/databases/$(database)/documents/events/$(eventId)).data.isPaid == true;
+      return (paid && status == 'pending') || (!paid && status == 'registered');
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if isSignedIn() && request.auth.uid == uid && request.resource.data.role == 'student' && request.resource.data.points == 0;
+      allow update, delete: if isAdmin();
+    }
+
+    match /users/{uid}/saved/{eventId} {
+      allow read, write: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    match /events/{eventId} {
+      allow get: if isAdmin() || (isSignedIn() && isPublished());
+      allow list: if isAdmin() || (isSignedIn() && isPublished() && isPublic());
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || studentRegisters(eventId);
+    }
+
+    match /registrations/{regId} {
+      allow get: if isSignedIn() && (regId.matches('^.+_' + request.auth.uid + '$') || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid
+        && regId == request.resource.data.eventId + '_' + request.auth.uid
+        && validStatus(request.resource.data.eventId, request.resource.data.status);
+      allow update, delete: if isAdmin();
+    }
+
+    match /eventCodes/{code} {
+      allow get: if isSignedIn();
+      allow list, create, update, delete: if isAdmin();
+    }
+  }
+}
