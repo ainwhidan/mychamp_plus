@@ -9,6 +9,9 @@ import '../services/event_service.dart';
 import '../widgets/base64_image.dart';
 import '../widgets/event_widgets.dart';
 import 'participants_screen.dart';
+import '../services/cancellation_service.dart';
+import '../widgets/faq_widgets.dart';
+import 'cancellation_requests_screen.dart';
 
 /// Senarai semua event. Tekan satu event untuk buka Participants & Attendance.
 class ManageParticipationsScreen extends StatefulWidget {
@@ -22,6 +25,8 @@ class ManageParticipationsScreen extends StatefulWidget {
 class _ManageParticipationsScreenState
     extends State<ManageParticipationsScreen> {
   final Stream<List<EventModel>> _events = EventService.instance.watchAll();
+  final Stream<int> _pendingRequests =
+  CancellationService.instance.pendingCount();
   final _search = TextEditingController();
   String _query = '';
 
@@ -40,6 +45,30 @@ class _ManageParticipationsScreenState
           children: [
             const AdminHeader(title: 'Manage Participations'),
             const SizedBox(height: 8),
+            // Permintaan cancel dari student, dengan bilangan pending
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: StreamBuilder<int>(
+                stream: _pendingRequests,
+                builder: (context, snap) {
+                  final n = snap.data ?? 0;
+                  return HelpCategoryTile(
+                    icon: LucideIcons.calendarX,
+                    label: 'Cancellation Requests',
+                    subtitle: n == 0
+                        ? 'No pending requests'
+                        : '$n waiting for review',
+                    badge: n,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const CancellationRequestsScreen(),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 36),
               child: SizedBox(

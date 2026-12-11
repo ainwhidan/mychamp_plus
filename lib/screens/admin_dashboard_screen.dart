@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -44,13 +46,41 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   final Stream<AdminProfile> _me = AdminProfileService.instance.watchMe();
   final Stream<AdminProfile> _meAvatar =
   AdminProfileService.instance.watchMe();
-  final Stream<int> _pendingRequests =
-  CancellationService.instance.pendingCount();
+
 
   final _badges = AdminBadgeService.instance;
   final Stream<int> _pendingPayments =
   AdminBadgeService.instance.pendingPayments();
-  Stream<int> _newRegistrations = Stream.value(0);
+
+  /// Badge Manage Participations: pendaftaran baru + permintaan cancel pending.
+  Stream<int> _participationsBadge = Stream.value(0);
+
+  /// Campur dua bilangan jadi satu badge.
+  Stream<int> _withPendingRequests(Stream<int> newRegistrations) {
+    var regs = 0;
+    var requests = 0;
+    StreamSubscription<int>? subA;
+    StreamSubscription<int>? subB;
+    late final StreamController<int> controller;
+    controller = StreamController<int>(
+      onListen: () {
+        subA = newRegistrations.listen((v) {
+          regs = v;
+          controller.add(regs + requests);
+        }, onError: (_) {});
+        subB = CancellationService.instance.pendingCount().listen((v) {
+          requests = v;
+          controller.add(regs + requests);
+        }, onError: (_) {});
+      },
+      onCancel: () async {
+        await subA?.cancel();
+        await subB?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+
   Stream<int> _newStudents = Stream.value(0);
   DateTime _inboxSeen = DateTime.now();
 
@@ -101,7 +131,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       _inboxUnread = NotificationService.instance
           .watchAdminInbox(inboxSeen)
           .map((list) => list.where((n) => !n.read).length);
-      _newRegistrations = _badges.newRegistrationsSince(regSince);
+      _participationsBadge =
+          _withPendingRequests(_badges.newRegistrationsSince(regSince));
       _newStudents = _badges.newStudentsSince(studentSince);
     });
   }
@@ -111,7 +142,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _badges.markSeen(key);
     setState(() {
       if (key == AdminBadgeService.participations) {
-        _newRegistrations = _badges.newRegistrationsSince(DateTime.now());
+        _participationsBadge = _withPendingRequests(
+          _badges.newRegistrationsSince(DateTime.now()),
+        );
       } else {
         _newStudents = _badges.newStudentsSince(DateTime.now());
       }
@@ -190,18 +223,21 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: RefreshIndicator(
               color: AppColors.navy,
               onRefresh: _refresh,
-              child: ListView(
+              child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(23, 24, 23, 110),
-                children: [
-                  _buildHeader(),
-                  const SizedBox(height: 28),
-                  _buildOverview(),
-                  const SizedBox(height: 14),
-                  _buildQuickManagement(),
-                  const SizedBox(height: 14),
-                  const AdminCalendarSection(),
-                ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(),
+                    const SizedBox(height: 28),
+                    _buildOverview(),
+                    const SizedBox(height: 14),
+                    _buildQuickManagement(),
+                    const SizedBox(height: 14),
+                    const AdminCalendarSection(),
+                  ],
+                ),
               ),
             ),
           ),
@@ -283,40 +319,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         BellButton(unread: _inboxUnread, onTap: _openInbox),
         GestureDetector(
           onTap: () => _open(const AdminProfileScreen()),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              StreamBuilder<AdminProfile>(
-                stream: _meAvatar,
-                builder: (context, snap) => AdminAvatar(
-                  photoBase64: snap.data?.photoBase64,
-                  initial: snap.data?.initial ?? 'A',
-                  size: 56,
-                ),
-              ),
-              // Titik merah bila ada permintaan cancel yang belum disemak
-              Positioned(
-                right: 0,
-                top: 0,
-                child: StreamBuilder<int>(
-                  stream: _pendingRequests,
-                  builder: (context, snap) => (snap.data ?? 0) > 0
-                      ? Container(
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: AppColors.badgePrivate,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.adminBg,
-                        width: 2,
-                      ),
-                    ),
-                  )
-                      : const SizedBox.shrink(),
-                ),
-              ),
-            ],
+          child: StreamBuilder<AdminProfile>(
+            stream: _meAvatar,
+            builder: (context, snap) => AdminAvatar(
+              photoBase64: snap.data?.photoBase64,
+              initial: snap.data?.initial ?? 'A',
+              size: 56,
+            ),
           ),
         ),
       ],
@@ -401,7 +410,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         _clearBadge(AdminBadgeService.participations);
         _open(const ManageParticipationsScreen());
       },
-      _newRegistrations,
+      _participationsBadge,
       ),
       (
       'Manage\nPayments',

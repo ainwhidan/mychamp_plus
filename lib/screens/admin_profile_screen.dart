@@ -4,15 +4,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/app_colors.dart';
 import '../services/admin_profile_service.dart';
-import '../services/cancellation_service.dart';
 import '../services/event_service.dart';
 import '../widgets/event_widgets.dart';
 import '../widgets/form_widgets.dart';
 import '../widgets/settings_widgets.dart';
-import 'admin_help_screen.dart';
-import 'cancellation_requests_screen.dart';
 
-/// Admin: profil, gambar, tukar password dan pautan sokongan.
+/// Admin: profil, gambar dan tukar password.
 class AdminProfileScreen extends StatefulWidget {
   const AdminProfileScreen({super.key});
 
@@ -22,8 +19,6 @@ class AdminProfileScreen extends StatefulWidget {
 
 class _AdminProfileScreenState extends State<AdminProfileScreen> {
   final Stream<AdminProfile> _me = AdminProfileService.instance.watchMe();
-  final Stream<int> _pendingRequests =
-  CancellationService.instance.pendingCount();
   bool _photoBusy = false;
 
   void _toast(String message) {
@@ -31,9 +26,6 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
-
-  void _push(Widget screen) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
   Future<void> _changePhoto() async {
     setState(() => _photoBusy = true);
@@ -175,30 +167,6 @@ class _AdminProfileScreenState extends State<AdminProfileScreen> {
                             title: 'Change Password',
                             subtitle: 'Your current password is required',
                             onTap: _openChangePassword,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 22),
-                      SettingsSection(
-                        title: 'Support',
-                        children: [
-                          StreamBuilder<int>(
-                            stream: _pendingRequests,
-                            builder: (context, countSnap) => SettingsTile(
-                              icon: LucideIcons.inbox,
-                              title: 'Cancellation Requests',
-                              subtitle: 'Requests from students to cancel',
-                              badge: countSnap.data,
-                              onTap: () => _push(
-                                const CancellationRequestsScreen(),
-                              ),
-                            ),
-                          ),
-                          SettingsTile(
-                            icon: LucideIcons.lifeBuoy,
-                            title: 'Help & FAQ',
-                            subtitle: 'How to use MyChamp+ as an admin',
-                            onTap: () => _push(const AdminHelpScreen()),
                           ),
                         ],
                       ),
