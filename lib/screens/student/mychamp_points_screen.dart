@@ -273,7 +273,7 @@ class _MyChampPointsScreenState extends State<MyChampPointsScreen> {
                   Row(
                     children: [
                       Text(
-                        'Semester Target',
+                        'Graduation Target',
                         style: GoogleFonts.inter(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,

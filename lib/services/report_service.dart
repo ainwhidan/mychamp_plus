@@ -7,7 +7,6 @@ import 'package:printing/printing.dart';
 import '../core/formatters.dart';
 import '../core/semester.dart';
 import '../models/registration_model.dart';
-import 'config_service.dart';
 import 'discipline_service.dart';
 import 'event_service.dart';
 import 'semester_service.dart';
@@ -135,12 +134,6 @@ class ReportService {
     attended.fold<int>(0, (acc, r) => acc + (r.pointsAwarded ?? 0));
     final adjPoints = adjustments.fold<int>(0, (acc, a) => acc + a.delta);
     final total = eventPoints + adjPoints;
-    // Baca terus supaya nilai tepat walaupun app student tak dengar config
-    var target = ConfigService.instance.current.mychampTarget;
-    try {
-      final config = await _db.collection('config').doc('app').get();
-      target = SystemSettings.fromMap(config.data()).mychampTarget;
-    } catch (_) {}
 
     // Font Inter supaya sama dengan app. Kalau tiada internet, guna font asas.
     pw.ThemeData theme;
@@ -275,24 +268,12 @@ class ReportService {
           infoRow('Name', student.name),
           infoRow('Matric No.', student.matricNo),
           infoRow('Email', student.email),
-          infoRow('Programme', student.level.label),
-          infoRow(
-            'Period',
-            semester.end == null
-                ? '${Fmt.date(semester.start)} to present'
-                : '${Fmt.date(semester.start)} to '
-                '${Fmt.date(semester.end!.subtract(const Duration(days: 1)))}',
-          ),
           pw.SizedBox(height: 14),
           pw.Row(
             children: [
               statBox('${attended.length}', 'Events Attended'),
               pw.SizedBox(width: 10),
               statBox('$total', 'MyChamp Points'),
-              if (semester.isCurrent) ...[
-                pw.SizedBox(width: 10),
-                statBox('$total / $target', 'Semester Target'),
-              ],
             ],
           ),
           pw.SizedBox(height: 20),

@@ -127,8 +127,8 @@ const List<FaqSection> studentFaq = [
     FaqItem(
       'Where can I see my points?',
       'Open MyChamp Points from the menu to see your total, your progress '
-          'towards the semester target, the events you earned points from and '
-          'any adjustments made to your record.',
+          'towards the graduation target, the events you earned points from '
+          'and any adjustments made to your record.',
     ),
     FaqItem(
       'What does "Check-in revoked" or "Registration revoked" mean?',
@@ -279,9 +279,10 @@ const List<FaqSection> adminFaq = [
           'again with a fresh account. Suspension is used instead.',
     ),
     FaqItem(
-      'How do I change the semester MyChamp target?',
-      'Go to Settings and update Semester Target. Students see their progress '
-          'against it, and Manage Students uses it in the filters.',
+        'How do I change the MyChamp graduation target?',
+        'Go to Settings, open MyChamp Points and update Graduation Target. '
+            'Students see their progress towards it, and Manage Students uses '
+            'it in the filters.',
     ),
   ]),
   FaqSection('Notifications', LucideIcons.bell, [
