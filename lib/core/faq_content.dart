@@ -254,11 +254,11 @@ const List<FaqSection> adminFaq = [
     ),
     FaqItem(
       'How do I handle a cancellation request?',
-      'Open Profile and then Cancellation Requests, or tap the request in the '
+      'Handle from Manage Participations tab or tap the request in the '
           'bell. Review the reason, then approve it to revoke the registration '
           'and release the slot, or decline it with a note. For paid events, '
-          'transfer the refund using the student\'s bank QR, then tap Mark as '
-          'Refunded in the Approved tab. The QR is deleted after that.',
+          'transfer the refund using the student\'s bank account, then tap Mark as '
+          'Refunded in the Approved tab.',
     ),
     FaqItem(
       'When should I suspend a student?',

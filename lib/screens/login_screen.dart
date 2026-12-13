@@ -43,6 +43,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _removeSaved() async {
     await LastAccountStore.clear();
+    await AuthService.instance.forgetGoogleAccount();
     if (mounted) setState(() => _saved = null);
   }
 

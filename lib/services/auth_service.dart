@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'last_account_store.dart';
 
@@ -19,6 +20,11 @@ class AuthService {
   static const String adminDomain = '@admin.mychamp-plus.app';
   static const String studentDomain = '@siswa.upsi.edu.my';
 
+  /// Web client ID dari Firebase Console (Authentication > Google > Web SDK configuration).
+  /// Wajib untuk Android, dan dipakai juga di iOS.
+  static const String _webClientId =
+      '273548142854-5060q7ttv4n52qmpf7oa8ati9urfrok3.apps.googleusercontent.com';
+
   /// Tukar ID admin kepada email Firebase. Kalau dah ada @, guna terus.
   static String adminEmailFromId(String input) {
     final value = input.trim().toLowerCase();
@@ -27,6 +33,16 @@ class AuthService {
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final GoogleSignIn _google = GoogleSignIn.instance;
+  Future<void>? _googleInit;
+
+  /// GoogleSignIn.initialize hanya boleh dipanggil sekali.
+  Future<void> _ensureGoogleInit() {
+    return _googleInit ??= _google.initialize(
+      serverClientId: _webClientId,
+      hostedDomain: 'siswa.upsi.edu.my',
+    );
+  }
 
   User? get currentUser => _auth.currentUser;
 
@@ -62,26 +78,49 @@ class AuthService {
     }
   }
 
-  /// Return null kalau user cancel popup Google.
+  /// Return null kalau user cancel picker Google.
   ///
-  /// [loginHint]: email akaun yang disimpan untuk "Continue as". Google terus
-  /// pilih akaun tu, jadi student tak perlu pilih akaun sekali lagi.
+  /// [loginHint]: email akaun yang disimpan untuk "Continue as". Cuba login
+  /// senyap guna sesi Google terakhir. Kalau tak dapat atau email lain,
+  /// buka picker biasa.
   Future<UserRole?> signInWithGoogle(UserRole role, {String? loginHint}) async {
     try {
-      final provider = GoogleAuthProvider()
-        ..addScope('email')
-        ..addScope('profile')
-        ..setCustomParameters({
-          if (loginHint != null) 'login_hint': loginHint
-          else 'prompt': 'select_account',
-          if (role == UserRole.student) 'hd': 'siswa.upsi.edu.my',
-        });
-      final cred = await _auth.signInWithProvider(provider);
+      await _ensureGoogleInit();
 
-      // Nama dan gambar terus dari profil Google yang dipulangkan masa login
-      final profile = cred.additionalUserInfo?.profile ?? const {};
-      final profileName = (profile['name'] as String?)?.trim();
-      final profilePhoto = profile['picture'] as String?;
+      GoogleSignInAccount? account;
+
+      if (loginHint != null) {
+        // "Continue as": cuba guna sesi Google sedia ada tanpa picker
+        try {
+          final restored = await _google.attemptLightweightAuthentication();
+          if (restored != null &&
+              restored.email.toLowerCase() == loginHint.toLowerCase()) {
+            account = restored;
+          }
+        } catch (_) {
+          // Abaikan, fallback ke picker di bawah
+        }
+      } else {
+        // "Login with Google": paksa picker supaya boleh pilih akaun lain
+        try {
+          await _google.signOut();
+        } catch (_) {}
+      }
+
+      account ??= await _google.authenticate();
+
+      final idToken = account.authentication.idToken;
+      if (idToken == null) {
+        throw const AuthException('Google sign in failed. Please try again.');
+      }
+
+      final cred = await _auth.signInWithCredential(
+        GoogleAuthProvider.credential(idToken: idToken),
+      );
+
+      // Nama dan gambar terus dari akaun Google
+      final profileName = account.displayName?.trim();
+      final profilePhoto = account.photoUrl;
 
       final verified = await _verifyRole(
         cred.user!,
@@ -104,12 +143,13 @@ class AuthService {
         );
       }
       return verified;
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'canceled' ||
-          e.code == 'web-context-canceled' ||
-          e.code == 'popup-closed-by-user') {
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled ||
+          e.code == GoogleSignInExceptionCode.interrupted) {
         return null;
       }
+      throw AuthException('Google sign in failed (${e.code.name}).');
+    } on FirebaseAuthException catch (e) {
       throw AuthException(_friendly(e));
     } on FirebaseException catch (e) {
       await _auth.signOut();
@@ -125,7 +165,16 @@ class AuthService {
     }
   }
 
+  /// Logout Firebase sahaja. Sesi Google dikekalkan untuk "Continue as".
   Future<void> signOut() => _auth.signOut();
+
+  /// Dipanggil bila student tekan Remove pada kad "Continue as".
+  Future<void> forgetGoogleAccount() async {
+    try {
+      await _ensureGoogleInit();
+      await _google.signOut();
+    } catch (_) {}
+  }
 
   // Pastikan role dalam Firestore sama dengan butang yang user tekan.
   Future<UserRole> _verifyRole(
